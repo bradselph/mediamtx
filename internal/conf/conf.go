@@ -392,6 +392,10 @@ type Conf struct {
 	SRT        bool   `json:"srt"`
 	SRTAddress string `json:"srtAddress"`
 
+	// Record DB
+	RecordDBDriver string `json:"recordDBDriver"`
+	RecordDBDSN    string `json:"recordDBDSN"`
+
 	// Record (deprecated)
 	Record                *bool         `json:"record,omitempty"`                // deprecated
 	RecordPath            *string       `json:"recordPath,omitempty"`            // deprecated

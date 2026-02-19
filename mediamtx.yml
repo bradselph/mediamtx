@@ -433,6 +433,21 @@ srt: true
 srtAddress: :8890
 
 ###############################################
+# Record DB settings
+
+# Database driver for persisting recording segment metadata.
+# The only supported value is "postgres". Leave empty to disable database recording.
+# When enabled, a table named "recording_segments" is created automatically with
+# columns: id, stream_name, file_name, file_path, created_at, completed_at,
+# file_size (bytes), duration_seconds.
+recordDBDriver:
+# Database connection string (DSN) used when recordDBDriver is set.
+# Accepted formats:
+#   postgres://user:password@host:port/dbname?sslmode=disable
+#   host=localhost port=5432 user=myuser password=mypassword dbname=mediamtx sslmode=disable
+recordDBDSN:
+
+###############################################
 # Default path settings
 
 # Settings in "pathDefaults" are applied anywhere,

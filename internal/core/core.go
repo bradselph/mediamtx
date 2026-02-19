@@ -29,6 +29,7 @@ import (
 	"github.com/bluenviron/mediamtx/internal/playback"
 	"github.com/bluenviron/mediamtx/internal/pprof"
 	"github.com/bluenviron/mediamtx/internal/recordcleaner"
+	"github.com/bluenviron/mediamtx/internal/recorddb"
 	"github.com/bluenviron/mediamtx/internal/rlimit"
 	"github.com/bluenviron/mediamtx/internal/servers/hls"
 	"github.com/bluenviron/mediamtx/internal/servers/rtmp"
@@ -114,6 +115,7 @@ type Core struct {
 	metrics         *metrics.Metrics
 	pprof           *pprof.PPROF
 	recordCleaner   *recordcleaner.Cleaner
+	recordDB        *recorddb.RecordDB
 	playbackServer  *playback.Server
 	pathManager     *pathManager
 	rtspServer      *rtsp.Server
@@ -399,6 +401,19 @@ func (p *Core) createResources(initial bool) error {
 		p.recordCleaner.Initialize()
 	}
 
+	if p.conf.RecordDBDriver != "" && p.recordDB == nil {
+		i := &recorddb.RecordDB{
+			Driver: p.conf.RecordDBDriver,
+			DSN:    p.conf.RecordDBDSN,
+			Parent: p,
+		}
+		err = i.Initialize()
+		if err != nil {
+			return err
+		}
+		p.recordDB = i
+	}
+
 	if p.conf.Playback &&
 		p.playbackServer == nil {
 		i := &playback.Server{
@@ -436,6 +451,7 @@ func (p *Core) createResources(initial bool) error {
 			pathConfs:         p.conf.Paths,
 			externalCmdPool:   p.externalCmdPool,
 			metrics:           p.metrics,
+			recordDB:          p.recordDB,
 			parent:            p,
 		}
 		p.pathManager.initialize()
@@ -765,6 +781,11 @@ func (p *Core) closeResources(newConf *conf.Conf, calledByAPI bool) {
 		p.recordCleaner.ReloadPathConfs(newConf.Paths)
 	}
 
+	closeRecordDB := newConf == nil ||
+		newConf.RecordDBDriver != p.conf.RecordDBDriver ||
+		newConf.RecordDBDSN != p.conf.RecordDBDSN ||
+		closeLogger
+
 	closePlaybackServer := newConf == nil ||
 		newConf.Playback != p.conf.Playback ||
 		newConf.PlaybackAddress != p.conf.PlaybackAddress ||
@@ -790,6 +811,7 @@ func (p *Core) closeResources(newConf *conf.Conf, calledByAPI bool) {
 		newConf.UDPReadBufferSize != p.conf.UDPReadBufferSize ||
 		newConf.UDPMaxPayloadSize != p.conf.UDPMaxPayloadSize ||
 		newConf.RTSPEncryption != p.conf.RTSPEncryption ||
+		closeRecordDB ||
 		closeMetrics ||
 		closeAuthManager ||
 		closeLogger
@@ -1003,6 +1025,11 @@ func (p *Core) closeResources(newConf *conf.Conf, calledByAPI bool) {
 	if closePathManager && p.pathManager != nil {
 		p.pathManager.close()
 		p.pathManager = nil
+	}
+
+	if closeRecordDB && p.recordDB != nil {
+		p.recordDB.Close()
+		p.recordDB = nil
 	}
 
 	if closePlaybackServer && p.playbackServer != nil {
